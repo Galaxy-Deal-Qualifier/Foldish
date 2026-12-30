@@ -47,22 +47,22 @@ const SHEET = (() => {
 
 // ---- choosing rounds from the sheet. The same day always gives the same flight; free flights use everything, the daily only what is dated by then.
 const pack = (k, i) => ({ k, i, x: [...(k === 'year' ? YEARS : NUMS)[i]] });
-// which question a day gets. It replays the days so far, so nothing comes back until most of the others have had a turn, and adding or removing one leaves the rest where they were.
+// which question a day gets. It replays the days so far: one that has never been on goes first, then any that has not been on for a while (80% of the list).
+// The sheet's "On the daily" column works out the same dates with the same sums, so change both or neither.
 function dealt(l, n, salt, free, rnd) {
   const all = Object.keys(l).map(Number); if (free) return all[Math.floor(rnd() * all.length)];
-  const used = []; for (let d = 1; d <= n; d++) {
-    const can = all.filter(i => l[i].from && l[i].from <= d); if (!can.length) { used.push(all[0]); continue; }
-    const first = d === 1 && pick(Array.from({ length: can.at(-1) + 1 }, (_, i) => i), 0, 1, salt)[0]; if (d === 1 && can.includes(first)) { used.push(first); continue; }
-    const late = new Set(used.slice(-Math.floor(can.length * .75))), dice = i => seeded(d * 7907 + i * 104651 + salt * 131)();
-    used.push(can.filter(i => !late.has(i)).map(i => [dice(i), i]).sort((a, b) => a[0] - b[0])[0][1]);
+  const last = {}; let hit = all[0]; for (let d = 1; d <= n; d++) {
+    const can = all.filter(i => l[i].from && l[i].from <= d), fresh = can.filter(i => !last[i]), wait = Math.floor(can.length * .8); if (!can.length) continue;
+    const dice = i => { const x = ((i + 1) * 131 + d * 197 + salt) % 9973; return x * x % 9973 * (x + i + 1) % 9973; };
+    hit = (fresh.length ? fresh : can.filter(i => last[i] < d - wait)).reduce((a, b) => dice(b) < dice(a) ? b : a); last[hit] = d;
   }
-  return used.at(-1);
+  return hit;
 }
 function flight(n, free) {
   const rnd = seeded(n * 104729 + 7), k = n - 1, d = free ? undefined : n; let cats = pick(Object.keys(CATS), k, 5, 13);
   if (new Set(cats).size < 5) { const spare = shuffle(Object.keys(CATS).filter(c => !cats.includes(c)), rnd); cats = cats.map((c, i) => cats.indexOf(c) === i ? c : spare.pop()); }
   // from day 2 each part has its own dice, so correcting one figure can't change the rest of today's flight
-  const own = s => n > 1 ? seeded(n * 7907 + s * 131071) : rnd, r = [...cats.map((c, i) => aim(c, own(i + 1), d)), pack('year', dealt(YEARS, n, 31, free, own(6))), pack('num', dealt(NUMS, n, 47, free, own(7)))];
+  const own = s => n > 1 ? seeded(n * 7907 + s * 131071) : rnd, r = [...cats.map((c, i) => aim(c, own(i + 1), d)), pack('year', dealt(YEARS, n, 24, free, own(6))), pack('num', dealt(NUMS, n, 34, free, own(7)))];
   const dice = own(8); return { rounds: shuffle(r, dice), gold: Math.floor(dice() * LEN) };
 }
 function duel(rnd) { const y = shuffle(Object.keys(YEARS).map(Number), rnd), m = shuffle(Object.keys(NUMS).map(Number), rnd); return shuffle([...y.slice(0, 3).map(i => pack('year', i)), ...m.slice(0, 4).map(i => pack('num', i))], rnd); }

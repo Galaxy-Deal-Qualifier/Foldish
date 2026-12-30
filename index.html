@@ -14,7 +14,7 @@
 <style>
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
-body{color-scheme:dark;background:#0b1024;color:var(--ink);font:400 16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;--ink:#f3f5fc;--mute:#a3adc8;--line:#ffffff14;--card:#0d111ff2;--soft:#1a2034;--lift:#252c45;--mint:#7df0c3;--dark:#04231a;--red:#ff8a70;--gold:#ffd05c;--blue:#7fb0ff}
+body{color-scheme:dark;background:#0b1024;color:var(--ink);font:400 16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;--ink:#f3f5fc;--mute:#a3adc8;--line:#ffffff14;--card:#0d111ff2;--soft:#1a2034;--lift:#252c45;--mint:#7df0c3;--dark:#04231a;--red:#ff8a70;--gold:#ffd05c;--blue:#7fb0ff;--lim:#ff9ad5}
 #sky{position:fixed;inset:0;width:100%;height:100%;display:block;background:linear-gradient(#5c5896,#9e6c8e 12%,#e28c80 22%,#f6b280 32%,#262c4c 40%,#0b0e1b 60%)}
 #app{position:relative;height:100%;display:flex;flex-direction:column}
 h1,h2,h3,p,ol,ul{margin:0;padding:0}ol,ul{list-style:none}b{font-weight:600}
@@ -57,9 +57,11 @@ header{position:relative;z-index:2;display:flex;justify-content:space-between;al
 #play #gapbox{flex:0 1 27%;min-height:112px}
 #play .sheet{flex:1 1 auto;overflow-y:auto}
 .topic{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;color:var(--mute)}
-.topic b{background:#7fb0ff24;color:#b7d1ff;border-radius:8px;padding:2px 9px;font-weight:500;font-size:14px}
+/* the limit on a naming round, such as "A series only": a tag on top and again at the end of the question */
+.topic b{background:var(--lim);color:#3a0a29;border-radius:8px;padding:2px 10px;font-weight:600;font-size:15px}
 #play h2{margin:8px 0 0;font-size:clamp(20px,5.2vw,25px);line-height:1.24;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
 .want{font-size:clamp(46px,13vw,76px);line-height:1.04;font-weight:700;letter-spacing:-.04em}
+.want .lim{display:inline-block;color:var(--lim);font-size:clamp(25px,7vw,36px);line-height:1.15;font-weight:700;letter-spacing:-.02em;white-space:nowrap}#log small .lim{color:var(--lim)}
 .hint{color:var(--mute)}
 #f{display:flex;gap:8px;margin-top:18px}
 #say{flex:1;height:60px;padding:0 18px;border:1px solid #ffffff2e;border-radius:18px;background:var(--soft);font-size:19px;font-weight:500}

@@ -5,15 +5,16 @@ let mem = { days: {}, live: null, board: {}, me: {}, mute: false, free: { n: 0, 
 try { mem = { ...mem, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch {} };
 // day 1 is 30 December 2026, by the clock on this device
-const midnight = (o = 0) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + o); }, dayNo = () => { const d = midnight(); return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 30)) / 864e5) + 1; };
+const midnight = (o = 0) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + o); }, dayNo = () => { const d = midnight(); return Math.max(1, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 30)) / 864e5) + 1); };
 let S = { phase: 'home', mode: 'daily' }, hi = -1, tips = [];
 
+const LIVE = typeof SHEET === 'undefined' ? null : SHEET; // the public copy reads its questions from a sheet
 // ---- one round, whatever kind it is
 const Q = r => r.k === 'name' ? { topic: CATS[r.c].name, q: CATS[r.c].q, want: CATS[r.c].f(r.t), hint: CATS[r.c].hint(r.t), chip: SC[r.sc]?.[0] || '', src: CATS[r.c].src, f: CATS[r.c].f }
-  : r.k === 'year' ? { topic: 'Guess the year', q: YEARS[r.i][0], a: YEARS[r.i][1], f: String, fact: YEARS[r.i][2], src: YEARS[r.i][3] }
-  : { topic: 'Guess the number', q: NUMS[r.i][0], a: NUMS[r.i][1], f: NUMS[r.i][2], fact: NUMS[r.i][3], src: NUMS[r.i][4] };
-const show = (r, v) => { if (r.k === 'year') return String(Math.round(v)); if (r.k === 'num') { const a = NUMS[r.i][1]; return NUMS[r.i][2](a >= 1e4 || v > 100 ? Math.round(v) : +v.toFixed(2)); } return CATS[r.c].f(v); };
-const off = (r, v) => { if (r.k === 'year') { const n = Math.round(v) - YEARS[r.i][1]; return n ? `${Math.abs(n)} ${Math.abs(n) === 1 ? 'year' : 'years'} too ${n > 0 ? 'late' : 'early'}` : 'Spot on'; } const t = r.k === 'name' ? r.t : NUMS[r.i][1], x = v / t; return Math.abs(x - 1) < 5e-4 ? 'Spot on' : x >= 2 ? `${x < 100 ? x.toFixed(1) : big(Math.round(x))} times too high` : x <= .5 ? `${1 / x < 100 ? (1 / x).toFixed(1) : big(Math.round(1 / x))} times too low` : `${(Math.abs(x - 1) * 100).toFixed(Math.abs(x - 1) < .1 ? 1 : 0)}% ${x > 1 ? 'over' : 'under'}`; };
+  : r.k === 'year' ? { topic: 'Guess the year', q: item(r)[0], a: item(r)[1], f: String, fact: item(r)[2], src: item(r)[3] }
+  : { topic: 'Guess the number', q: item(r)[0], a: item(r)[1], f: v => inUnit(item(r)[2], v), fact: item(r)[3], src: item(r)[4] };
+const show = (r, v) => { if (r.k === 'year') return String(Math.round(v)); if (r.k === 'num') { const a = item(r)[1]; return inUnit(item(r)[2], a >= 1e4 || v > 100 ? Math.round(v) : +v.toFixed(2)); } return CATS[r.c].f(v); };
+const off = (r, v) => { if (r.k === 'year') { const n = Math.round(v) - item(r)[1]; return n ? `${Math.abs(n)} ${Math.abs(n) === 1 ? 'year' : 'years'} too ${n > 0 ? 'late' : 'early'}` : 'Spot on'; } const t = r.k === 'name' ? r.t : item(r)[1], x = v / t; return Math.abs(x - 1) < 5e-4 ? 'Spot on' : x >= 2 ? `${x < 100 ? x.toFixed(1) : big(Math.round(x))} times too high` : x <= .5 ? `${1 / x < 100 ? (1 / x).toFixed(1) : big(Math.round(1 / x))} times too low` : `${(Math.abs(x - 1) * 100).toFixed(Math.abs(x - 1) < .1 ? 1 : 0)}% ${x > 1 ? 'over' : 'under'}`; };
 const limit = () => S.mode === 'duel' ? QUICK : TIME, now = () => S.rounds[S.log.length], used = () => Math.max(0, (Date.now() - S.t0) / 1000);
 
 // ---- sound
@@ -24,8 +25,8 @@ function begin(mode, again) {
   const n = dayNo(); scene.two(false); [0, 1].forEach(i => { scene.gold(false, i); scene.mood('calm', i); });
   if (mode === 'daily') {
     if (mem.days[n] && !again) { const d = mem.days[n]; S = { phase: 'end', mode, n, ...d }; return draw(); }
-    const l = !again && mem.live?.n === n ? mem.live : null, f = l || flight(n); S = { mode, n, rounds: f.rounds, gold: f.gold, log: l?.log || [], alt: l?.alt || 0, t0: l?.t0 || 0, held: l?.held };
-  } else S = { mode, n: mem.free.n + 1, ...flight(1 + Math.floor(Math.random() * 1e6)), log: [], alt: 0, t0: 0 };
+    const l = !again && mem.live?.n === n ? mem.live : null, f = l || (again && mem.days[n]) || flight(n); S = { mode, n, rounds: f.rounds, gold: f.gold, log: l?.log || [], alt: l?.alt || 0, t0: l?.t0 || 0, held: l?.held };
+  } else S = { mode, n: mem.free.n + 1, ...flight(1 + Math.floor(Math.random() * 1e6), true), log: [], alt: 0, t0: 0 };
   scene.set(S.alt); S.log.length >= LEN ? finish() : S.t0 ? ask(true) : ask();
 }
 // the clock is a time of day, so closing the page does not stop it
@@ -54,14 +55,14 @@ function lockDuel(v, p) {
 function say(t, no) { $('msg').textContent = t; $('msg').className = no ? 'no' : ''; if (no) { const f = $('f'); f.classList.remove('nudge'); void f.offsetWidth; f.classList.add('nudge'); $('say').focus(); tone('triangle', [170, 0, .14]); } }
 function submit(text) {
   if (S.phase !== 'ask') return; const r = now(); if (!text.trim()) return $('say').focus();
-  if (r.k !== 'name') { const v = readNum(text, r.k === 'num' && NUMS[r.i][1] >= 1e6); return v == null ? say('That does not read as a number. Try digits, like 1,200 or 2.5k.', true) : lock(null, v); }
+  if (r.k !== 'name') { const v = readNum(text, r.k === 'num' && item(r)[1] >= 1e6, item(r)[2]); return v == null ? say('That does not read as a number. Try digits, like 1,200 or 2.5k.', true) : lock(null, v); }
   const l = listOf(r), hit = hi >= 0 ? tips[hi] : exact(l, text) || (suggest(l, text).length === 1 ? suggest(l, text)[0] : null); if (hit) return lock(hit[0], hit[1]);
   if (suggest(l, text).length) return say('Which one? Pick it below.', true);
   const near = nearly(l, text); if (near.length) { offer(near); return say('Did you mean one of these?', true); }
-  const out = exact(CATS[r.c].all, text); say(out ? `${out[0]} is real, but it does not fit this round: ${SC[r.sc][0]}.` : `“${text.trim().slice(0, 24)}” is not on this list. Try another.`, true);
+  const out = exact(CATS[r.c].all, text); say(out && SC[r.sc] ? `${out[0]} is real, but it does not fit this round: ${SC[r.sc][0]}.` : `“${text.trim().slice(0, 24)}” is not on this list. Try another.`, true);
 }
 function offer(l) { tips = l; hi = -1; $('tips').innerHTML = l.map((x, i) => `<button type="button" role="option" aria-selected="false" data-tip="${i}">${esc(x[0])}</button>`).join(''); }
-function typed() { const r = now(), t = $('say').value; say(''); if (r.k === 'name') return offer(suggest(listOf(r), t)); const v = readNum(t, r.k === 'num' && NUMS[r.i][1] >= 1e6); if (t.trim() && v != null) say('Reads as ' + show(r, v)); }
+function typed() { const r = now(), t = $('say').value; say(''); if (r.k === 'name') return offer(suggest(listOf(r), t)); const v = readNum(t, r.k === 'num' && item(r)[1] >= 1e6, item(r)[2]); if (t.trim() && v != null) say('Reads as ' + show(r, v)); }
 
 // ---- screens
 const pips = () => S.rounds.map((_, i) => { const x = S.log[i]; return `<i class="${x ? 'c' + (S.mode === 'duel' ? 2 : tierOf(x.p)) : i === S.log.length && S.phase !== 'show' && S.phase !== 'fly' ? 'now' : ''}"></i>`; }).join('');
@@ -131,9 +132,11 @@ function clock() {
   if ($('wait')) { const s = Math.max(0, Math.floor((midnight(1) - new Date()) / 1000)); $('wait').textContent = `Next flight in ${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} min`; }
 }
 setInterval(clock, 100);
-const home = x => { S = { phase: 'home', mode: 'daily', ...x }; draw(true); };
+const home = x => { S = { phase: 'home', mode: 'daily', ...x }; draw(true); LIVE?.load(); };
+// a sheet still on its way gets a moment to arrive, so everyone flies the same questions
+const fresh = f => async () => { const at = S; if (LIVE?.busy()) await LIVE.wait(); if (S === at) f(); };
 const DO = {
-  fly: () => begin('daily'), free: () => begin('free'), two: () => home({ duel: true }), back: () => home(), land: () => home(), again: () => home({ duel: true }), turn: () => begin('daily', true), ready: () => ask(), how1: () => { S.how = !S.how; draw(); $('how1').focus({ preventScroll: true });  },
+  fly: fresh(() => begin('daily')), free: fresh(() => begin('free')), two: () => home({ duel: true }), back: () => home(), land: () => home(), again: () => home({ duel: true }), turn: () => begin('daily', true), ready: () => ask(), how1: () => { S.how = !S.how; draw(); $('how1').focus({ preventScroll: true });  },
   next: () => { if (performance.now() - S.at < 250) return; if (S.log.length >= LEN) return S.mode === 'duel' ? (S.phase = 'end', draw()) : finish(); if (S.mode === 'duel') { S.turn = S.log.length % 2; S.phase = 'pass'; return draw(); } ask(); },
   mute: () => { mem.mute = !mem.mute; save(); $('mute').outerHTML = icon(); $('mute').focus(); }, copy: async () => { try { await navigator.clipboard.writeText(share()); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy was blocked'; } },
 };
@@ -146,6 +149,7 @@ addEventListener('resize', () => seat(true)); app.addEventListener('scroll', () 
 // If the page updates mid-flight, pick up where it was.
 window.claude?.hot?.snapshot?.(() => ({ S }));
 const boot = d => { if (d?.S && VIEW[d.S.phase]) { S = d.S; if (S.phase === 'fly') { S.phase = 'show'; S.at = 0; } if (S.mode === 'duel') { scene.two(true); S.alts?.forEach((a, i) => scene.set(a, i)); } else scene.set(S.alt || 0); } draw(true); };
+LIVE?.start(() => S.phase === 'home');
 BOARD.start(mem, save, () => {
   const n = dayNo(), mine = BOARD.rows(n).filter(e => e.mine).sort((a, b) => b.at - a.at)[0]; // flown today on another device: today is used up here too
   if (mine && !mem.days[n] && mem.live?.n !== n && S.phase === 'home' && !S.duel) { const f = flight(n); mem.days[n] = { ...f, alt: mine.alt, log: f.rounds.map((_, i) => ({ a: null, v: null, p: mine.p[i] >= 125 ? 100 : Math.min(99, i === f.gold ? Math.round(mine.p[i] / 2) : mine.p[i]), pts: mine.p[i], sink: 0, gold: i === f.gold })) }; mem.me[n] = mine.name; save(); draw(); } else paint();

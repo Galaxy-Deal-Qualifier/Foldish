@@ -2,7 +2,7 @@
 // The art is painted ahead of time (source/plane) and only moved about here.
 const scene = (() => {
   const cv = document.getElementById('sky'), g = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const ART = {}, fetchArt = async (n, tries = 3) => { const i = new Image(); i.src = `art/${n}.webp`; try { await i.decode(); ART[n] = i; } catch { if (tries > 1) setTimeout(fetchArt, 1200, n, tries - 1); } };
+  const ART = {}, fetchArt = async (n, tries = 3) => { const i = new Image(); try { await new Promise((ok, no) => { i.onload = ok; i.onerror = no; i.src = `art/${n}.webp`; }); ART[n] = i; } catch { if (tries > 1) setTimeout(fetchArt, 1200, n, tries - 1); } };
   // what the first screen shows comes first
   (async () => { await Promise.all(['ground', 'plane-0', 'sprites'].map(n => fetchArt(n))); for (const n of ['clouds', 'plane-2', 'everest', 'aurora', 'galaxy', 'plane-1']) await fetchArt(n); })();
   const pic = (n, ...a) => { if (ART[n]) g.drawImage(ART[n], ...a); };
@@ -44,7 +44,7 @@ const scene = (() => {
   function plane(p, i, y, k) {
     const x = across(i), up = sm(2, 46, p.alt), skin = p.gold ? 2 : two ? (i ? 0 : 1) : 0, busy = p.busy ? 1 : 0;
     const bob = calm ? 0 : (Math.sin(t * .0017 + i * 2) * 5 + Math.sin(t * .0007 + i) * 4) * up;
-    if (up < 1) { g.save(); g.translate(x, y + 116 * k); g.scale(1, .13); const l = g.createRadialGradient(0, 0, 10 * k, 0, 0, 230 * k); l.addColorStop(0, '#02040cdd'); l.addColorStop(1, '#02040c00'); g.globalAlpha = 1 - up; g.fillStyle = l; g.fillRect(-240 * k, -240 * k, 480 * k, 480 * k); g.restore(); }
+    if (up < 1 && ART['plane-' + skin]) { g.save(); g.translate(x, y + 116 * k); g.scale(1, .13); const l = g.createRadialGradient(0, 0, 10 * k, 0, 0, 230 * k); l.addColorStop(0, '#02040cdd'); l.addColorStop(1, '#02040c00'); g.globalAlpha = 1 - up; g.fillStyle = l; g.fillRect(-240 * k, -240 * k, 480 * k, 480 * k); g.restore(); }
     g.save(); g.translate(x, y + bob); g.rotate(p.pitch); g.scale(k, k);
     if (up > 0 && !calm) for (const [ox, oy, a] of [[-68, 104, 1], [-150, 12, .5]]) { const len = 420 + busy * 380, l = g.createLinearGradient(ox, 0, ox - len, 0); l.addColorStop(0, '#ffffff00'); l.addColorStop(.06, '#eaf2ff'); l.addColorStop(1, '#eaf2ff00'); g.save(); g.translate(0, oy + 10); g.rotate(-.13); g.globalAlpha = up * a * (.4 + busy * .35); g.fillStyle = l; g.beginPath(); g.moveTo(ox, -2 + ox * .13); g.lineTo(ox - len, -13 + ox * .13); g.lineTo(ox - len, 13 + ox * .13); g.lineTo(ox, 3 + ox * .13); g.fill(); g.restore(); }
     const frame = (n, a) => { g.globalAlpha = a; pic('plane-' + skin, n % 4 * 640, Math.floor(n / 4) * 440, 640, 440, -320, -220, 640, 440); };
